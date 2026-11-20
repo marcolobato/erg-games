@@ -88,6 +88,9 @@ select { font: inherit; background: var(--bg); color: var(--ink); border: 2px so
   content: ''; width: 6px; height: 12px; margin-top: -3px;
   border: solid var(--bg); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
 }
+/* Setup's two boxes only group things for landscape; here they don't change the layout */
+.setup-main, .setup-side { display: contents; }
+.setup-title, .plan-short { display: none; } /* landscape only */
 .plan { margin: 0; padding: 12px 0 0; border-top: 2px solid var(--line); display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; font-size: 13px; }
 .plan dt { font-weight: 500; font-variant-numeric: tabular-nums; }
 .plan dd { margin: 0; color: var(--ink-soft); }
@@ -173,6 +176,37 @@ select { font: inherit; background: var(--bg); color: var(--ink); border: 2px so
   #menu-settings { gap: 8px; }
   #menu-settings .group > .label { display: none; }
   .curve-wrap { height: 64px; } /* Pyramid Darts' power strip, shorter so it fits on the right */
+
+  /* Setup: what you do on the left, with Start pinned to the bottom so it is always on screen;
+     the settings on the right. The big page title and its description step aside (the title is
+     kept for screen readers) and a smaller title sits in the left column. */
+  #top { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body:has(#setup:not([hidden])) { padding-block: 8px; }
+  .wrap:has(#setup:not([hidden])) { max-width: 880px; }
+  #setup:not([hidden]) {
+    min-height: min(calc(100dvh - 16px), 520px); padding: 12px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: 1fr auto;
+    gap: 8px 20px;
+  }
+  .setup-main { display: flex; flex-direction: column; gap: 6px; grid-column: 1; grid-row: 1; }
+  #setup .btn { min-height: 48px; padding-block: 6px; } /* exactly 48 px, so the left column fits */
+  #setup .resume { padding: 10px; gap: 8px; }
+  /* Coming back to a saved workout: the tips step aside so Resume and Start over both fit */
+  #setup:has(#resume-box:not([hidden])) #note-apps, #setup:has(#resume-box:not([hidden])) #note-replay { display: none; }
+  .setup-side { display: flex; flex-direction: column; gap: 8px; grid-column: 2; grid-row: 1 / span 2; }
+  #setup > #btn-start { grid-column: 1; grid-row: 2; }
+  .setup-title { display: block; margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1.1; }
+  #setup .status { min-height: 0; }
+  #setup .setting { min-height: 48px; } /* 48, not 56, so all six settings fit; still a full touch target */
+  .setup-side .group > .label { display: none; } /* the rows name themselves */
+  #plan { display: none; }
+  /* The plan in one line, then "How scoring works ▸" opens the rules in place */
+  .plan-short { display: block; margin: 0; }
+  .plan-short details, .plan-short summary { display: inline; }
+  .plan-short summary { cursor: pointer; text-decoration: underline; padding-block: 6px; color: var(--ink); }
+  .plan-short summary::-webkit-details-marker { display: none; } /* Safari's own triangle; we draw ▸ */
+  .plan-short summary::after { content: ' ▸'; }
+  .plan-short details[open] summary::after { content: ' ▾'; }
 }
 /* A phone on its side is short, so drop what is not needed mid-row: the connection note and the
    practice hint text (the − / + buttons stay) */
