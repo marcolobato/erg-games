@@ -34,6 +34,9 @@
       <button id="btn-connect" class="btn" type="button">Connect PM5</button>
       <button id="btn-practice" class="btn" type="button">Practice mode</button>
     </div>
+    <!-- Start comes right after connecting: step 1, then step 2. The settings below are remembered,
+         so they are there to adjust, not to fill in. -->
+    <button id="btn-start" class="btn primary" type="button" disabled>Start workout</button>
     <p id="support" class="note" hidden>Bluetooth needs Chrome or Edge on a laptop, or Chrome on Android. Safari and iPhone can't connect. Practice mode works in any browser.</p>
     <!-- Tips for before connecting; they step aside once the PM5 is connected -->
     <p class="note" id="note-apps">Close other apps that use the PM5 first, like ErgData.</p>
@@ -87,7 +90,6 @@
       </div>
     </div>
     </div>
-    <button id="btn-start" class="btn primary" type="button" disabled>Start workout</button>
     <dl class="plan" id="plan"></dl>
   </section>
 
