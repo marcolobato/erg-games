@@ -142,6 +142,23 @@ select { font: inherit; background: var(--bg); color: var(--ink); border: 2px so
 .practice .btn { flex: 1; }
 .practice span { flex: 2; text-align: center; font-size: 12px; color: var(--ink-soft); }
 .results-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-variant-numeric: tabular-nums; }
+/* Touch screens have no Space or Esc key, so the keyboard tip would only confuse */
+@media (hover: none) and (pointer: coarse) { #menu-hint { display: none; } }
+
+/* ---- Portrait setup: Start stays on screen ----
+   The setup screen is taller than a phone, so Start used to sit below the fold. "Sticky" keeps
+   the button in its normal place in the page, but while that place is off the bottom of the
+   screen, the browser holds it at the bottom edge instead. */
+@media (orientation: portrait) {
+  #setup > #btn-start { order: 1; } /* last in the panel, after the plan, so nothing sits below it */
+  /* Only the dark, ready Start pins: not the faded disabled one (text would show through it),
+     and not the quiet "Start over" (Resume is the main action then) */
+  #setup > #btn-start.primary:not(:disabled) {
+    position: sticky;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px)); /* clear of the iPhone home bar */
+    box-shadow: 0 0 0 12px var(--panel); /* a panel-colored band, so text scrolls under it cleanly */
+  }
+}
 
 /* ---- Landscape (a phone on its side, or a laptop) ----
    The board fills the left side at full height, and everything else stacks on the right, so
