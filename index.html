@@ -18,17 +18,31 @@
 
   <!-- SETUP -->
   <section id="setup" class="panel">
+    <!-- Two boxes: what you do (left in landscape) and the settings (right in landscape).
+         In portrait they don't change the layout; everything stacks as one column. -->
+    <div class="setup-main">
+    <!-- The page title moves in here in landscape, so the settings get the full height -->
+    <p class="setup-title" aria-hidden="true">Skipping Stones</p>
+    <!-- Shown when a workout was cut short, for example by a reload or a dead battery.
+         First on the screen, since after a failure picking up is what you came back for. -->
+    <div class="resume" id="resume-box" hidden>
+      <p class="status" id="resume-text"></p>
+      <button id="btn-continue" class="btn primary" type="button" disabled>Resume</button>
+    </div>
     <p id="status" class="status">Connect your PM5, or try practice mode.</p>
     <div class="row">
       <button id="btn-connect" class="btn" type="button">Connect PM5</button>
       <button id="btn-practice" class="btn" type="button">Practice mode</button>
     </div>
     <p id="support" class="note" hidden>Bluetooth needs Chrome or Edge on a laptop, or Chrome on Android. Safari and iPhone can't connect. Practice mode works in any browser.</p>
-    <p class="note">Close other apps that use the PM5 first, like ErgData.</p>
+    <!-- Tips for before connecting; they step aside once the PM5 is connected -->
+    <p class="note" id="note-apps">Close other apps that use the PM5 first, like ErgData.</p>
     <!-- For testing without rowing: plays back a file saved by the data explorer (lab.html) -->
-    <p class="note">Have a recording from the data explorer? <button id="btn-replay" class="link" type="button">Replay it</button></p>
+    <p class="note" id="note-replay">Have a recording from the data explorer? <button id="btn-replay" class="link" type="button">Replay it</button></p>
     <input type="file" id="replay-file" accept=".json,application/json" hidden>
-    <p id="live" class="live" hidden>Live stroke rate: <strong id="live-n">0</strong> spm</p>
+    <p id="live" class="live" hidden>Pull the handle: <strong id="live-n">0</strong> spm</p>
+    </div>
+    <div class="setup-side">
     <!-- Settings as full-width rows: each row is one big tap target (at least 56 px tall) -->
     <div class="list">
       <!-- Two boards on the same rules: the rate aims. Skipping Stones adds power: a weak stroke sinks the stone short. -->
@@ -53,6 +67,11 @@
         </select>
       </label>
     </div>
+    <!-- Landscape only: the plan in one line, with the scoring rules one tap away -->
+    <div class="plan-short note">
+      <span id="plan-line"></span>
+      <details><summary>How scoring works</summary><span id="plan-score"></span></details>
+    </div>
     <div class="group">
       <p class="label">Sound</p>
       <div class="list">
@@ -67,13 +86,6 @@
         <label class="setting" for="early"><input type="checkbox" id="early"> Headphones: sounds 0.2 s early</label>
       </div>
     </div>
-    <!-- Shown when a workout was cut short, for example by a reload or a dead battery -->
-    <div class="resume" id="resume-box" hidden>
-      <p class="status" id="resume-text"></p>
-      <div class="row">
-        <button id="btn-continue" class="btn primary" type="button" disabled>Resume</button>
-        <button id="btn-discard" class="btn" type="button">Discard</button>
-      </div>
     </div>
     <button id="btn-start" class="btn primary" type="button" disabled>Start workout</button>
     <dl class="plan" id="plan"></dl>
@@ -197,6 +209,7 @@ import * as pm5 from './pm5.js';
   var INFO = {
     w1s2: {
       eyebrow: 'Week 1 · Session 2',
+      short: 'Plan: 3 min warm-up, six 2 min steps at 22 / 24 spm, 15 min.', // the one-line plan, for landscape
       plan: [
         ['3 min', 'Warm up. Row easy, nothing scored.'],
         ['2 min', '22 spm'], ['2 min', '24 spm'],
@@ -206,6 +219,7 @@ import * as pm5 from './pm5.js';
     },
     w1s1: {
       eyebrow: 'Week 1 · Session 1',
+      short: 'Plan: 90 sec warm-up, 3 pyramids at 24 / 26 / 28 spm with easy paddles, 15 min.',
       plan: [
         ['90 sec', 'Warm up. Row easy, nothing scored.'],
         ['90 sec', '24 spm'], ['60 sec', '26 spm'], ['30 sec', '28 spm'],
@@ -263,7 +277,7 @@ import * as pm5 from './pm5.js';
     ['setup', 'game', 'results'].forEach(function (k) { $(k).hidden = (k !== id); });
     $('top').hidden = (id === 'game'); // no header while rowing, so the game gets the whole screen
   }
-  function status(msg) { $('status').textContent = msg; }
+  function status(msg) { $('status').textContent = msg; $('status').hidden = false; } // hidden only until there is news
   // Start, and Resume for a saved workout, work once the PM5 or practice mode is ready
   function ready(on) { $('btn-start').disabled = !on; $('btn-continue').disabled = !on; }
 
@@ -306,6 +320,7 @@ import * as pm5 from './pm5.js';
   function lostToSetup() {
     spm = 0; mode = null; linkLost = false;
     status('PM5 disconnected. Press Connect PM5 to try again.');
+    $('note-apps').hidden = $('note-replay').hidden = $('btn-practice').hidden = false; // these help again
     ready(false);
     $('live').hidden = true;
   }
@@ -343,8 +358,10 @@ import * as pm5 from './pm5.js';
     // Show the connection on the button itself, so it is clear it worked
     $('btn-connect').textContent = 'PM5 connected';
     $('btn-connect').disabled = true;
-    status('Connected to ' + pmName + '. Pull the handle and check the live rate below.');
+    status('Connected to ' + pmName + '.'); // the live line below says to pull the handle
     $('live').hidden = false;
+    // Tips for before connecting, and practice mode, aren't needed with a PM5 connected
+    $('note-apps').hidden = $('note-replay').hidden = $('btn-practice').hidden = true;
     ready(true);
   }
 
@@ -363,7 +380,7 @@ import * as pm5 from './pm5.js';
     mode = 'practice';
     practiceSpm = 20; spm = practiceSpm;
     $('live').hidden = true;
-    status('Practice mode. You set your own rate with the arrow keys.');
+    status('Practice mode. No rower needed.'); // the rowing screen explains the arrow keys and − / +
     ready(true);
   });
 
@@ -1061,7 +1078,9 @@ import * as pm5 from './pm5.js';
       var dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = row[0]; dd.textContent = row[1];
       dl.appendChild(dt); dl.appendChild(dd);
+      if (row[0] === 'Score') $('plan-score').textContent = row[1]; // behind "How scoring works"
     });
+    $('plan-line').textContent = info.short;
   }
   // Remember the last workout picked, so the page opens on it next time.
   // Storage can be blocked (private browsing), so reads and writes are wrapped.
@@ -1115,11 +1134,11 @@ import * as pm5 from './pm5.js';
     $('resume-text').textContent = 'Unfinished workout: ' + INFO[saved.workout].eyebrow + ', stopped at ' + at + '.';
     $('btn-continue').textContent = 'Resume at ' + at;
     $('resume-box').hidden = false;
+    $('status').hidden = true; // "Connect your PM5…" is not news here; Resume is what matters
     // Starting fresh throws the saved workout away, so it is not the filled, first-choice button
     $('btn-start').textContent = 'Start over'; $('btn-start').classList.remove('primary');
   }
   $('btn-continue').addEventListener('click', function () { if (saved) start(saved); });
-  $('btn-discard').addEventListener('click', clearProgress);
 
   // Wrapped, so the click event is not passed in as saved progress
   $('btn-start').addEventListener('click', function () { start(); });
