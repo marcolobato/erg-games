@@ -34,8 +34,10 @@
       <button id="btn-connect" class="btn" type="button">Connect PM5</button>
       <button id="btn-practice" class="btn" type="button">Practice mode</button>
     </div>
-    <!-- Proof the PM5 connection works (part of step 1), so it sits before Start -->
-    <p id="live" class="live" hidden>Pull the handle: <strong id="live-n">0</strong> spm</p>
+    <!-- Proof the PM5 connection works (part of step 1), so it sits before Start. It asks for a
+         pull, then confirms with the live rate. Only a test: the workout starts with Start. -->
+    <p id="live" class="live" hidden><span id="live-label">Test the connection: pull the handle.</span>
+      <span id="live-rate" hidden><strong id="live-n">0</strong> spm</span></p>
     <!-- Start comes right after connecting: step 1, then step 2. The settings below are remembered,
          so they are there to adjust, not to fill in. -->
     <button id="btn-start" class="btn primary" type="button" disabled>Start workout</button>
@@ -341,13 +343,21 @@ import * as pm5 from './pm5.js';
 
   var BT_OFF = 'Bluetooth is off on this device. Turn it on and try again.';
 
+  // The start screen's connection check: it asks for a pull until the first stroke rate arrives,
+  // then says "Connection works" with the live rate. reset: a new PM5 or replay, so ask again.
+  function liveCheck(n, reset) {
+    if (reset) { setText($('live-label'), 'Test the connection: pull the handle.'); $('live-rate').hidden = true; }
+    if (n > 0) { setText($('live-label'), 'Connection works:'); $('live-rate').hidden = false; }
+    setText($('live-n'), String(n));
+  }
+
   async function connectPM5() {
     stopReplay();
     status('Pick your PM5 from the list. Wake it up first by pulling the handle.');
     var pm = await pm5.connect({
       onStrokeRate: function (n) {
         spm = n;
-        setText($('live-n'), String(spm));
+        liveCheck(n);
       },
       onCatch: onCatch,
       onFinish: onStroke,
@@ -361,7 +371,8 @@ import * as pm5 from './pm5.js';
     // Show the connection on the button itself, so it is clear it worked
     $('btn-connect').textContent = 'PM5 connected';
     $('btn-connect').disabled = true;
-    status('Connected to ' + pmName + '.'); // the live line below says to pull the handle
+    status('Connected to ' + pmName + '.'); // the live line below asks for a test pull
+    liveCheck(0, true);
     $('live').hidden = false;
     // Tips for before connecting, and practice mode, aren't needed with a PM5 connected
     $('note-apps').hidden = $('note-replay').hidden = $('btn-practice').hidden = true;
@@ -400,7 +411,7 @@ import * as pm5 from './pm5.js';
       var rec = JSON.parse(await file.text());
       stopReplay();
       replaying = pm5.replay(rec, {
-        onStrokeRate: function (n) { spm = n; setText($('live-n'), String(n)); },
+        onStrokeRate: function (n) { spm = n; liveCheck(n); },
         onCatch: onCatch,
         onFinish: onStroke,
         onStrokePower: onStrokePower,
@@ -408,6 +419,7 @@ import * as pm5 from './pm5.js';
       });
       mode = 'replay'; spm = 0; pmName = replaying.name;
       status('Replaying ' + replaying.name + ' from ' + file.name + '. It loops until the workout ends.');
+      liveCheck(0, true);
       $('live').hidden = false;
       ready(true);
     } catch (e) {
@@ -804,8 +816,20 @@ import * as pm5 from './pm5.js';
   // With a PM5 or a replay, stopping rowing pauses the workout, and the next stroke carries on.
   // The PM5 reports every finish (and most catches), so 6 s with neither means you have stopped.
   var IDLE = 6, lastStrokeAt = 0, autoPaused = false;
+  // Start on the first stroke: with a PM5 or a replay, the clock waits at this time (seconds) after
+  // Start or "Resume at…", so you can tap, strap in and reach the handle. null = not waiting.
+  var holdAt = null;
   function onStroke() {
     lastStrokeAt = performance.now();
+    if (running && holdAt !== null && !paused) {
+      // The first stroke: the clock runs from here. The stroke is the count, so no 3-2-1.
+      t0 = lastStrokeAt - holdAt * 1000;
+      settleUntil = holdAt + SETTLE; // a few seconds to get up to rate before any throws
+      beatAt = holdAt;               // the metronome starts now, not back at 0:00
+      holdAt = null;
+      lastPhase = -1;                // brings back the step's own label
+      return;
+    }
     // Only a pause the game made itself resumes on a stroke. Not while the page is hidden.
     if (running && paused && autoPaused && !counting && !linkLost && !document.hidden) resume(true);
   }
@@ -831,9 +855,10 @@ import * as pm5 from './pm5.js';
   // ---- Main loop ----
   function frame(now) {
     if (!running || paused) return;
+    if (holdAt !== null) t0 = now - holdAt * 1000; // waiting for the first stroke: the clock stays put
     var el = (now - t0) / 1000;
     if (el >= total) { finish(); return; }
-    if (mode !== 'practice' && now - lastStrokeAt > IDLE * 1000) { pause(true); return; } // stopped rowing
+    if (mode !== 'practice' && holdAt === null && now - lastStrokeAt > IDLE * 1000) { pause(true); return; } // stopped rowing
     var i = 0;
     while (i < timeline.length - 1 && el >= timeline[i].start + timeline[i].len) i++;
     var p = timeline[i], inPhase = el - p.start;
@@ -841,6 +866,20 @@ import * as pm5 from './pm5.js';
       // Only a new step gets a snapshot, not a resume in the middle of one
       if (i !== snap.i) snap = { i: i, score: stats.score, darts: stats.darts, on: stats.on, bulls: stats.bulls, by: JSON.stringify(stats.by) };
       lastPhase = i; onPhase(p, i);
+    }
+
+    // Waiting for the first stroke: say so in the big label, and skip throws, sounds and saving
+    if (holdAt !== null) {
+      setText($('phase-label'), holdAt > 0 ? 'PULL TO CARRY ON' : 'PULL TO BEGIN');
+      setText($('phase-sub'), 'The clock starts on your first stroke.');
+      setText($('h-score'), String(stats.score));
+      setText($('h-time'), fmt(Math.ceil(p.len - inPhase)));
+      setText($('r-target'), p.kind === 'row' ? String(p.spm) : '–');
+      setText($('r-you'), String(spm));
+      setText($('delta'), ''); $('delta').classList.remove('hit');
+      draw(p, now, inPhase, true);
+      rafId = requestAnimationFrame(frame);
+      return;
     }
 
     // Darts wait 4 s at the start of each step, and again after a pause
@@ -941,10 +980,13 @@ import * as pm5 from './pm5.js';
     lock();
     running = true;
     t0 = performance.now();
-    lastStrokeAt = t0; // 6 s to get on the handle before auto-pause
+    lastStrokeAt = t0;
+    // With a rower, the clock waits for your first stroke. Practice mode has no strokes to wait for.
+    var hold = mode !== 'practice';
+    holdAt = hold ? (from ? from.elapsed : 0) : null;
     if (from) {
-      // Set the clock as if the saved time has already passed, then wait in
-      // the pause menu so you resume when you are on the handle
+      // Set the clock as if the saved time has already passed. With a rower, wait for the first
+      // stroke; in practice mode, wait in the pause menu so you resume when you are ready.
       t0 -= from.elapsed * 1000;
       var i = 0;
       while (i < timeline.length - 1 && from.elapsed >= timeline[i].start + timeline[i].len) i++;
@@ -954,8 +996,9 @@ import * as pm5 from './pm5.js';
       setText($('h-score'), String(stats.score));
       setText($('h-time'), fmt(Math.ceil(p.len - inPhase)));
       setText($('h-round'), p.round ? p.round + '/' + roundsTotal : '–');
-      pause();
-      return;
+      if (!hold) { pause(); return; }
+      saveProgress(from.elapsed); // keep the saved workout while waiting, in case the page reloads again
+      lastPhase = -1;             // so the first frame shows this step's label
     }
     rafId = requestAnimationFrame(frame);
   }
