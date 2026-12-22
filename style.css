@@ -145,20 +145,9 @@ select { font: inherit; background: var(--bg); color: var(--ink); border: 2px so
 /* Touch screens have no Space or Esc key, so the keyboard tip would only confuse */
 @media (hover: none) and (pointer: coarse) { #menu-hint { display: none; } }
 
-/* ---- Portrait setup: Start stays on screen ----
-   The setup screen is taller than a phone, so Start used to sit below the fold. "Sticky" keeps
-   the button in its normal place in the page, but while that place is off the bottom of the
-   screen, the browser holds it at the bottom edge instead. */
-@media (orientation: portrait) {
-  #setup > #btn-start { order: 1; } /* last in the panel, after the plan, so nothing sits below it */
-  /* Only the dark, ready Start pins: not the faded disabled one (text would show through it),
-     and not the quiet "Start over" (Resume is the main action then) */
-  #setup > #btn-start.primary:not(:disabled) {
-    position: sticky;
-    bottom: max(12px, env(safe-area-inset-bottom, 0px)); /* clear of the iPhone home bar */
-    box-shadow: 0 0 0 12px var(--panel); /* a panel-colored band, so text scrolls under it cleanly */
-  }
-}
+/* Start sits right under Connect / Practice. But when a saved workout is offered, it becomes the
+   quiet "Start over", and "order" moves it to the end, away from Resume. */
+#btn-start:not(.primary) { order: 1; }
 
 /* ---- Landscape (a phone on its side, or a laptop) ----
    The board fills the left side at full height, and everything else stacks on the right, so
@@ -194,7 +183,7 @@ select { font: inherit; background: var(--bg); color: var(--ink); border: 2px so
   #menu-settings .group > .label { display: none; }
   .curve-wrap { height: 64px; } /* Pyramid Darts' power strip, shorter so it fits on the right */
 
-  /* Setup: what you do on the left, with Start pinned to the bottom so it is always on screen;
+  /* Setup: what you do on the left, with Start right under Connect / Practice (as in portrait);
      the settings on the right. The big page title and its description step aside (the title is
      kept for screen readers) and a smaller title sits in the left column. */
   #top { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -202,7 +191,7 @@ select { font: inherit; background: var(--bg); color: var(--ink); border: 2px so
   .wrap:has(#setup:not([hidden])) { max-width: 880px; }
   #setup:not([hidden]) {
     min-height: min(calc(100dvh - 16px), 520px); padding: 12px;
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: 1fr auto;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     gap: 8px 20px;
   }
   .setup-main { display: flex; flex-direction: column; gap: 6px; grid-column: 1; grid-row: 1; }
@@ -210,8 +199,8 @@ select { font: inherit; background: var(--bg); color: var(--ink); border: 2px so
   #setup .resume { padding: 10px; gap: 8px; }
   /* Coming back to a saved workout: the tips step aside so Resume and Start over both fit */
   #setup:has(#resume-box:not([hidden])) #note-apps, #setup:has(#resume-box:not([hidden])) #note-replay { display: none; }
-  .setup-side { display: flex; flex-direction: column; gap: 8px; grid-column: 2; grid-row: 1 / span 2; }
-  #setup > #btn-start { grid-column: 1; grid-row: 2; }
+  .setup-side { display: flex; flex-direction: column; gap: 8px; grid-column: 2; grid-row: 1; }
+  #btn-start:not(.primary) { margin-top: auto; } /* "Start over" stays at the bottom of the left column */
   .setup-title { display: block; margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1.1; }
   #setup .status { min-height: 0; }
   #setup .setting { min-height: 48px; } /* 48, not 56, so all six settings fit; still a full touch target */
