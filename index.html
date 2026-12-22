@@ -34,6 +34,8 @@
       <button id="btn-connect" class="btn" type="button">Connect PM5</button>
       <button id="btn-practice" class="btn" type="button">Practice mode</button>
     </div>
+    <!-- Proof the PM5 connection works (part of step 1), so it sits before Start -->
+    <p id="live" class="live" hidden>Pull the handle: <strong id="live-n">0</strong> spm</p>
     <!-- Start comes right after connecting: step 1, then step 2. The settings below are remembered,
          so they are there to adjust, not to fill in. -->
     <button id="btn-start" class="btn primary" type="button" disabled>Start workout</button>
@@ -43,7 +45,6 @@
     <!-- For testing without rowing: plays back a file saved by the data explorer (lab.html) -->
     <p class="note" id="note-replay">Have a recording from the data explorer? <button id="btn-replay" class="link" type="button">Replay it</button></p>
     <input type="file" id="replay-file" accept=".json,application/json" hidden>
-    <p id="live" class="live" hidden>Pull the handle: <strong id="live-n">0</strong> spm</p>
     </div>
     <div class="setup-side">
     <!-- Settings as full-width rows: each row is one big tap target (at least 56 px tall) -->
