@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Skipping Stones</title>
+<title>Rowing Games</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -12,8 +12,8 @@
 <body>
 <main class="wrap">
   <header id="top">
-    <h1>Skipping Stones</h1>
-    <p class="lede">Your stroke rate aims and your power throws. Hold the rate and pull hard enough, and your stones skip into the target.</p>
+    <h1>Rowing Games</h1>
+    <p class="lede">Rowing workouts, played as games. Hold the target stroke rate to score.</p>
   </header>
 
   <!-- SETUP -->
@@ -22,14 +22,15 @@
          In portrait they don't change the layout; everything stacks as one column. -->
     <div class="setup-main">
     <!-- The page title moves in here in landscape, so the settings get the full height -->
-    <p class="setup-title" aria-hidden="true">Skipping Stones</p>
+    <p class="setup-title" aria-hidden="true">Rowing Games</p>
     <!-- Shown when a workout was cut short, for example by a reload or a dead battery.
          First on the screen, since after a failure picking up is what you came back for. -->
     <div class="resume" id="resume-box" hidden>
       <p class="status" id="resume-text"></p>
       <button id="btn-continue" class="btn primary" type="button" disabled>Resume</button>
     </div>
-    <p id="status" class="status">Connect your PM5, or try practice mode.</p>
+    <!-- News only (connected, an error, Bluetooth off), so it starts hidden: the buttons below say what to do -->
+    <p id="status" class="status" hidden></p>
     <div class="row">
       <button id="btn-connect" class="btn" type="button">Connect PM5</button>
       <button id="btn-practice" class="btn" type="button">Practice mode</button>
@@ -44,8 +45,12 @@
     <p id="support" class="note" hidden>Bluetooth needs Chrome or Edge on a laptop, or Chrome on Android. Safari and iPhone can't connect. Practice mode works in any browser.</p>
     <!-- Tips for before connecting; they step aside once the PM5 is connected -->
     <p class="note" id="note-apps">Close other apps that use the PM5 first, like ErgData.</p>
-    <!-- For testing without rowing: plays back a file saved by the data explorer (lab.html) -->
-    <p class="note" id="note-replay">Have a recording from the data explorer? <button id="btn-replay" class="link" type="button">Replay it</button></p>
+    <!-- Tools for testing without rowing, closed by default. Replay plays back a file saved by the
+         data explorer (lab.html) as if a PM5 were live. -->
+    <details class="dev" id="dev">
+      <summary>Developer</summary>
+      <p class="note">Play back a recording from the data explorer as if a PM5 were live. <button id="btn-replay" class="link" type="button">Replay a recording</button></p>
+    </details>
     <input type="file" id="replay-file" accept=".json,application/json" hidden>
     </div>
     <div class="setup-side">
@@ -147,7 +152,6 @@
       <button id="btn-skip" class="btn" type="button" hidden>Skip warm-up</button>
       <button id="btn-end" class="btn" type="button">End workout</button>
       <p class="note" id="menu-timing" hidden></p>
-      <p class="note" id="menu-hint">Space or Esc also pauses and resumes.</p>
     </div>
     <!-- Same settings as on the start screen, so they can change mid-row. A separate box from the
          buttons, so in landscape the buttons can sit on the left and the settings on the right. -->
@@ -325,7 +329,7 @@ import * as pm5 from './pm5.js';
   function lostToSetup() {
     spm = 0; mode = null; linkLost = false;
     status('PM5 disconnected. Press Connect PM5 to try again.');
-    $('note-apps').hidden = $('note-replay').hidden = $('btn-practice').hidden = false; // these help again
+    $('note-apps').hidden = $('dev').hidden = $('btn-practice').hidden = false; // these help again
     ready(false);
     $('live').hidden = true;
   }
@@ -375,7 +379,7 @@ import * as pm5 from './pm5.js';
     liveCheck(0, true);
     $('live').hidden = false;
     // Tips for before connecting, and practice mode, aren't needed with a PM5 connected
-    $('note-apps').hidden = $('note-replay').hidden = $('btn-practice').hidden = true;
+    $('note-apps').hidden = $('dev').hidden = $('btn-practice').hidden = true;
     ready(true);
   }
 
@@ -1013,9 +1017,8 @@ import * as pm5 from './pm5.js';
     $('playing').hidden = on;
     $('btn-pause').classList.toggle('is-paused', on);
     $('btn-pause').setAttribute('aria-label', on ? 'Resume' : 'Pause');
-    // Without the PM5 you can't resume, so grey out the corner button and drop the key hint
+    // Without the PM5 you can't resume, so grey out the corner button
     $('btn-pause').disabled = on && linkLost;
-    $('menu-hint').hidden = on && linkLost;
   }
   function openMenu() {
     var p = timeline[lastPhase], el = Math.floor((pausedAt - t0) / 1000);
@@ -1180,7 +1183,6 @@ import * as pm5 from './pm5.js';
     $('resume-text').textContent = 'Unfinished workout: ' + INFO[saved.workout].eyebrow + ', stopped at ' + at + '.';
     $('btn-continue').textContent = 'Resume at ' + at;
     $('resume-box').hidden = false;
-    $('status').hidden = true; // "Connect your PM5…" is not news here; Resume is what matters
     // Starting fresh throws the saved workout away, so it is not the filled, first-choice button
     $('btn-start').textContent = 'Start over'; $('btn-start').classList.remove('primary');
   }
