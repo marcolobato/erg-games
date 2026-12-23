@@ -91,13 +91,15 @@ Source: Concept2 PM CSAFE Communication Definition, revision 0.31 (public PDF li
 
 ## Workout format (plan)
 
-Each workout is a list of segments: seconds and target stroke rate. Warm-up, paddle and cooldown have no target and no darts.
+Each workout is a list of segments: seconds and target stroke rate. Warm-up, paddle, off the erg and cooldown have no target and no darts.
 
-Every workout is exactly 15 minutes. Warm-up and cooldown fill whatever the main set leaves.
+The built-ins are Johan Quie's Two-Week Blitz: 2 weeks, 7 sessions each, named "Week 1, Session 1" and so on. Each one is written in `MAIN` in index.html as its main set only.
 
-Current built-ins:
-- W1S2: 3 min warm-up, then six 2 min steps alternating 22 and 24 spm, no rest. 15 min.
-- W1S1: 1:30 warm-up, then 3 pyramids of 90 s at 24, 60 s at 26, 30 s at 28. An easy 30 s paddle (about 20 spm) follows every step except the last, then a 30 s cooldown. 15 min.
+Fill rule: every workout ends with a 30 s cooldown. The warm-up fills what is left of 15 minutes. When the main set is already 15 minutes (W1S4, W1S6, W2S5, W2S6, W2S7), there is no warm-up and the workout runs 15:30.
+
+- Rest on the erg is an easy paddle at about 20 spm, nothing scored. The step before the cooldown never gets a paddle after it.
+- Off the erg (W2S6): no scoring, no metronome, a countdown on the board, and no auto-pause.
+- Cues take over the big label: the pick drill in W1S6 (four 30 s sections), and the power 10 in W2S5, which is its own 20 s step at 30 spm (ten strokes).
 
 Scoring: a dart every 2 s, starting 4 s into each step. Exact rate = 10 points, off by 1 = 5, off by 2 = 2.
 
