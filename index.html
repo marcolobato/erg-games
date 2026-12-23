@@ -73,8 +73,21 @@
       </label>
       <label class="setting" for="workout">Workout
         <select id="workout">
-          <option value="w1s2" selected>Week 1 · Session 2</option>
-          <option value="w1s1">Week 1 · Session 1</option>
+          <!-- The Two-Week Blitz, in order. Names are week and session only. -->
+          <option value="w1s1" selected>Week 1, Session 1</option>
+          <option value="w1s2">Week 1, Session 2</option>
+          <option value="w1s3">Week 1, Session 3</option>
+          <option value="w1s4">Week 1, Session 4</option>
+          <option value="w1s5">Week 1, Session 5</option>
+          <option value="w1s6">Week 1, Session 6</option>
+          <option value="w1s7">Week 1, Session 7</option>
+          <option value="w2s1">Week 2, Session 1</option>
+          <option value="w2s2">Week 2, Session 2</option>
+          <option value="w2s3">Week 2, Session 3</option>
+          <option value="w2s4">Week 2, Session 4</option>
+          <option value="w2s5">Week 2, Session 5</option>
+          <option value="w2s6">Week 2, Session 6</option>
+          <option value="w2s7">Week 2, Session 7</option>
         </select>
       </label>
     </div>
@@ -207,56 +220,275 @@ import * as pm5 from './pm5.js';
   var $ = function (id) { return document.getElementById(id); };
 
   // ---- Workouts ----
-  // Every workout adds up to exactly 15 min. Warm-up and cooldown fill what the main set leaves.
-  var STEPS = [[90, 24], [60, 26], [30, 28]]; // W1S1: seconds, strokes per minute
-  var PYRAMIDS = 3, PADDLE = 30, PADDLE_SPM = 20, COOL = 30; // W1S1: easy paddle after every step
+  // The Two-Week Blitz: 2 weeks, 7 sessions each. Each workout is written as its main set only.
+  // buildTimeline adds a 30 sec cooldown to every workout, and a warm-up that fills the rest of
+  // 15 min. When the main set is already 15 min, there is no warm-up and the workout runs 15:30.
+  var FULL = 900, COOL = 30, PADDLE_SPM = 20;
   var READY = 5, SETTLE = 4, GAP = 2;
   var AHEAD = 0.1; // the metronome books each click this many seconds early, so it lands on time
   var EARLY = 0.2; // Bluetooth headphones play sound about 0.15-0.27 s late, so they get it this much sooner
-  var WARM = { w1s2: 180, w1s1: 90 }, INTERVAL = 120; // W1S2: six 2 min steps
 
-  var INFO = {
-    w1s2: {
-      eyebrow: 'Week 1 · Session 2',
-      short: 'Plan: 3 min warm-up, six 2 min steps at 22 / 24 spm, 15 min.', // the one-line plan, for landscape
-      plan: [
-        ['3 min', 'Warm up. Row easy, nothing scored.'],
-        ['2 min', '22 spm'], ['2 min', '24 spm'],
-        ['', 'Six steps in a row, starting at 22 and alternating. No rest. 15 min total.'],
-        ['Score', 'A throw every 2 sec. Exact rate = 10, off by 1 = 5, off by 2 = 2. Throws start 4 sec into each step.']
-      ]
+  // The three kinds of step in a main set. round: the number in the corner ("Pyramid 2/3").
+  // cues: short words shown in the big label for part of a step, like a pick drill.
+  function row(len, spm, round, cues) { return { kind: 'row', len: len, spm: spm, round: round, cues: cues }; }
+  function paddle(len, round) { return { kind: 'paddle', len: len, round: round }; } // easy, nothing scored
+  function off(len, round) { return { kind: 'off', len: len, round: round }; }       // off the erg: no rowing
+
+  var PICK_DRILL = [
+    { at: 0, len: 30, title: 'PICK DRILL', sub: 'Arms only' },
+    { at: 30, len: 30, title: 'PICK DRILL', sub: 'Arms and body' },
+    { at: 60, len: 30, title: 'PICK DRILL', sub: 'Half slide' },
+    { at: 90, len: 30, title: 'PICK DRILL', sub: 'Full slide' }
+  ];
+  var POWER_10 = [{ at: 0, len: 30, title: 'POWER 10', sub: 'Ten hard strokes. Keep the rate' }];
+
+  // Each workout's main set, step by step. Seconds and strokes per minute.
+  var MAIN = {
+    // 3 pyramids of 90 sec at 24, 60 at 26, 30 at 28. A paddle after every step but the last.
+    w1s1: function () {
+      var s = [];
+      for (var r = 1; r <= 3; r++) {
+        s.push(row(90, 24, r), paddle(30, r), row(60, 26, r), paddle(30, r), row(30, 28, r));
+        if (r < 3) s.push(paddle(30, r));
+      }
+      return s;
     },
+    // Six 2 min steps, alternating 22 and 24, no rest
+    w1s2: function () {
+      var s = [];
+      for (var r = 1; r <= 6; r++) s.push(row(120, r % 2 ? 22 : 24, r));
+      return s;
+    },
+    // 2 min each at 24, 26, 28, 26, 24, nonstop
+    w1s3: function () {
+      return [24, 26, 28, 26, 24].map(function (spm, i) { return row(120, spm, i + 1); });
+    },
+    // 10 min at 20, then 5 min at 22
+    w1s4: function () { return [row(600, 20, 1), row(300, 22, 2)]; },
+    // Two sets of 30 sec steps cycling three rates, four times. A 1 min paddle between the sets.
+    w1s5: function () {
+      var s = [];
+      [[22, 24, 26], [24, 26, 28]].forEach(function (rates, k) {
+        for (var n = 0; n < 4; n++) rates.forEach(function (spm) { s.push(row(30, spm, k + 1)); });
+        if (k === 0) s.push(paddle(60, 1));
+      });
+      return s;
+    },
+    // 5 min at 22 that opens with a pick drill, 5 min at 26, 5 min at 20
+    w1s6: function () { return [row(300, 22, 1, PICK_DRILL), row(300, 26, 2), row(300, 20, 3)]; },
+    // 4 sets of 1 min at 26, 24, 22. A 30 sec paddle between sets.
+    w1s7: function () {
+      var s = [];
+      for (var r = 1; r <= 4; r++) {
+        s.push(row(60, 26, r), row(60, 24, r), row(60, 22, r));
+        if (r < 4) s.push(paddle(30, r));
+      }
+      return s;
+    },
+    // 12 rounds of 40 sec at 26, with a 20 sec paddle after each but the last
+    w2s1: function () {
+      var s = [];
+      for (var r = 1; r <= 12; r++) { s.push(row(40, 26, r)); if (r < 12) s.push(paddle(20, r)); }
+      return s;
+    },
+    // Six 2 min rounds, nonstop: 1 min at 22, 30 sec at 24, 30 sec at 26
+    w2s2: function () {
+      var s = [];
+      for (var r = 1; r <= 6; r++) s.push(row(60, 22, r), row(30, 24, r), row(30, 26, r));
+      return s;
+    },
+    // Two sets: 3 min at 24, then 4 bursts of 30 sec (28 in set 1, 30 in set 2) with 30 sec easy.
+    // The last easy 30 sec goes straight into the cooldown.
+    w2s3: function () {
+      var s = [];
+      [28, 30].forEach(function (burst, k) {
+        s.push(row(180, 24, k + 1));
+        for (var n = 1; n <= 4; n++) {
+          s.push(row(30, burst, k + 1));
+          if (!(k === 1 && n === 4)) s.push(paddle(30, k + 1));
+        }
+      });
+      return s;
+    },
+    // 4 rounds of 2 min at 28 and 1 min at 20, nonstop. The 20 is scored: stay strong at the low rate.
+    w2s4: function () {
+      var s = [];
+      for (var r = 1; r <= 4; r++) s.push(row(120, 28, r), row(60, 20, r));
+      return s;
+    },
+    // 15 min at 20, as five 3 min steps, so each power 10 lands at the start of a step
+    w2s5: function () {
+      var s = [];
+      for (var r = 1; r <= 5; r++) s.push(row(180, 20, r, r > 1 ? POWER_10 : undefined));
+      return s;
+    },
+    // 3 min at 20, 24, 26 and 28, with 1 min off the erg between
+    w2s6: function () {
+      var s = [];
+      [20, 24, 26, 28].forEach(function (spm, k) { s.push(row(180, spm, k + 1)); if (k < 3) s.push(off(60, k + 1)); });
+      return s;
+    },
+    // 5 min each at 20, 22, 24
+    w2s7: function () { return [row(300, 20, 1), row(300, 22, 2), row(300, 24, 3)]; }
+  };
+
+  var SCORE = 'A throw every 2 sec. Exact rate = 10, off by 1 = 5, off by 2 = 2. Throws start 4 sec into each step.';
+  var WARM_ROW = 'Warm up. Row easy, nothing scored.';
+  // What the start screen says about each workout. rounds: the word in the corner while rowing.
+  var INFO = {
     w1s1: {
-      eyebrow: 'Week 1 · Session 1',
-      short: 'Plan: 90 sec warm-up, 3 pyramids at 24 / 26 / 28 spm with easy paddles, 15 min.',
+      eyebrow: 'Week 1, Session 1', rounds: 'Pyramid',
+      short: 'Plan: 90 sec warm-up, 3 pyramids at 24 / 26 / 28 spm with easy paddles, 15 min.', // the one-line plan, for landscape
       plan: [
-        ['90 sec', 'Warm up. Row easy, nothing scored.'],
+        ['90 sec', WARM_ROW],
         ['90 sec', '24 spm'], ['60 sec', '26 spm'], ['30 sec', '28 spm'],
         ['30 sec', 'Paddle at about 20 spm after every step. Nothing scored.'],
         ['', 'Three pyramids, then a 30 sec cooldown. 15 min total.'],
-        ['Score', 'A throw every 2 sec. Exact rate = 10, off by 1 = 5, off by 2 = 2. Throws start 4 sec into each step.']
+        ['Score', SCORE]
+      ]
+    },
+    w1s2: {
+      eyebrow: 'Week 1, Session 2', rounds: 'Interval',
+      short: 'Plan: 2:30 warm-up, six 2 min steps at 22 / 24 spm, 15 min.',
+      plan: [
+        ['2:30', WARM_ROW],
+        ['2 min', '22 spm'], ['2 min', '24 spm'],
+        ['', 'Six steps in a row, starting at 22 and alternating. No rest. Then a 30 sec cooldown. 15 min total.'],
+        ['Score', SCORE]
+      ]
+    },
+    w1s3: {
+      eyebrow: 'Week 1, Session 3', rounds: 'Step',
+      short: 'Plan: 4:30 warm-up, 2 min each at 24 / 26 / 28 / 26 / 24 spm, 15 min.',
+      plan: [
+        ['4:30', WARM_ROW],
+        ['2 min', '24 spm'], ['2 min', '26 spm'], ['2 min', '28 spm'], ['2 min', '26 spm'], ['2 min', '24 spm'],
+        ['', 'Five steps, no rest. Then a 30 sec cooldown. 15 min total.'],
+        ['Score', SCORE]
+      ]
+    },
+    w1s4: {
+      eyebrow: 'Week 1, Session 4', rounds: 'Step',
+      short: 'Plan: 10 min at 20 spm, then 5 min at 22 spm, 15:30.',
+      plan: [
+        ['10 min', '20 spm'], ['5 min', '22 spm'],
+        ['', 'No warm-up: the first step is the easy one. Then a 30 sec cooldown. 15:30 total.'],
+        ['Score', SCORE]
+      ]
+    },
+    w1s5: {
+      eyebrow: 'Week 1, Session 5', rounds: 'Set',
+      short: 'Plan: 90 sec warm-up, two 6 min sets of 30 sec steps, 1 min paddle between, 15 min.',
+      plan: [
+        ['90 sec', WARM_ROW],
+        ['Set 1', '30 sec each at 22, 24 and 26 spm, four times. 6 min.'],
+        ['1 min', 'Paddle at about 20 spm. Nothing scored.'],
+        ['Set 2', '30 sec each at 24, 26 and 28 spm, four times. 6 min.'],
+        ['', 'Then a 30 sec cooldown. 15 min total.'],
+        ['Score', SCORE]
+      ]
+    },
+    w1s6: {
+      eyebrow: 'Week 1, Session 6', rounds: 'Step',
+      short: 'Plan: 5 min at 22 spm with a pick drill, 5 min at 26, 5 min at 20, 15:30.',
+      plan: [
+        ['5 min', '22 spm. Opens with a pick drill: 30 sec each of arms only, arms and body, half slide, full slide.'],
+        ['5 min', '26 spm'], ['5 min', '20 spm'],
+        ['', 'No warm-up: the pick drill eases you in. Then a 30 sec cooldown. 15:30 total.'],
+        ['Score', SCORE]
+      ]
+    },
+    w1s7: {
+      eyebrow: 'Week 1, Session 7', rounds: 'Set',
+      short: 'Plan: 1 min warm-up, 4 sets of 1 min at 26 / 24 / 22 spm, 30 sec paddle between, 15 min.',
+      plan: [
+        ['1 min', WARM_ROW],
+        ['1 min', '26 spm'], ['1 min', '24 spm'], ['1 min', '22 spm'],
+        ['30 sec', 'Paddle at about 20 spm between sets. Nothing scored.'],
+        ['', 'Four sets, then a 30 sec cooldown. 15 min total.'],
+        ['Score', SCORE]
+      ]
+    },
+    w2s1: {
+      eyebrow: 'Week 2, Session 1', rounds: 'Round',
+      short: 'Plan: 2:50 warm-up, 12 rounds of 40 sec at 26 spm with 20 sec paddles, 15 min.',
+      plan: [
+        ['2:50', WARM_ROW],
+        ['40 sec', '26 spm'],
+        ['20 sec', 'Paddle at about 20 spm. Nothing scored.'],
+        ['', '12 rounds, then a 30 sec cooldown. 15 min total.'],
+        ['Score', SCORE]
+      ]
+    },
+    w2s2: {
+      eyebrow: 'Week 2, Session 2', rounds: 'Round',
+      short: 'Plan: 2:30 warm-up, six 2 min rounds at 22 / 24 / 26 spm, nonstop, 15 min.',
+      plan: [
+        ['2:30', WARM_ROW],
+        ['1 min', '22 spm'], ['30 sec', '24 spm'], ['30 sec', '26 spm'],
+        ['', 'Six rounds, no rest. Then a 30 sec cooldown. 15 min total.'],
+        ['Score', SCORE]
+      ]
+    },
+    w2s3: {
+      eyebrow: 'Week 2, Session 3', rounds: 'Set',
+      short: 'Plan: 1 min warm-up, two sets of 3 min at 24 spm plus four 30 sec bursts, 15 min.',
+      plan: [
+        ['1 min', WARM_ROW],
+        ['3 min', '24 spm'],
+        ['30 sec', 'Burst: 28 spm in set 1, 30 spm in set 2'],
+        ['30 sec', 'Paddle easy. Nothing scored.'],
+        ['', 'Two sets: 3 min, then four bursts. Then a 30 sec cooldown. 15 min total.'],
+        ['Score', SCORE]
+      ]
+    },
+    w2s4: {
+      eyebrow: 'Week 2, Session 4', rounds: 'Round',
+      short: 'Plan: 2:30 warm-up, 4 rounds of 2 min at 28 spm and 1 min at 20 spm, 15 min.',
+      plan: [
+        ['2:30', WARM_ROW],
+        ['2 min', '28 spm'], ['1 min', '20 spm. Stay strong at the low rate.'],
+        ['', 'Four rounds, no rest. Then a 30 sec cooldown. 15 min total.'],
+        ['Score', SCORE]
+      ]
+    },
+    w2s5: {
+      eyebrow: 'Week 2, Session 5', rounds: 'Step',
+      short: 'Plan: 15 min at 20 spm with a power 10 every 3 min, 15:30.',
+      plan: [
+        ['15 min', '20 spm, in five 3 min steps.'],
+        ['Power 10', 'At 3, 6, 9 and 12 min: ten hard strokes. Keep the rate.'],
+        ['', 'No warm-up. Then a 30 sec cooldown. 15:30 total.'],
+        ['Score', SCORE]
+      ]
+    },
+    w2s6: {
+      eyebrow: 'Week 2, Session 6', rounds: 'Step',
+      short: 'Plan: 3 min each at 20 / 24 / 26 / 28 spm, 1 min off the erg between, 15:30.',
+      plan: [
+        ['3 min', '20 spm'], ['1 min', 'Off the erg. Nothing scored.'],
+        ['3 min', '24 spm'], ['3 min', '26 spm'], ['3 min', '28 spm'],
+        ['', 'A minute off the erg after every step but the last. Then a 30 sec cooldown. 15:30 total.'],
+        ['Score', SCORE]
+      ]
+    },
+    w2s7: {
+      eyebrow: 'Week 2, Session 7', rounds: 'Step',
+      short: 'Plan: 5 min each at 20 / 22 / 24 spm, 15:30.',
+      plan: [
+        ['5 min', '20 spm'], ['5 min', '22 spm'], ['5 min', '24 spm'],
+        ['', 'No warm-up: the first step is the easy one. Then a 30 sec cooldown. 15:30 total.'],
+        ['Score', SCORE]
       ]
     }
   };
 
   function buildTimeline(key) {
-    var t = [], i;
-    t.push({ kind: 'warm', len: WARM[key] });
-    if (key === 'w1s2') {
-      for (i = 0; i < 6; i++) t.push({ kind: 'row', len: INTERVAL, spm: i % 2 === 0 ? 22 : 24, round: i + 1 });
-      return t;
-    }
-    // W1S1: a paddle follows every step, except the very last one,
-    // which goes straight into the cooldown. 1:30 + 13:00 + 0:30 = 15:00.
-    for (var r = 1; r <= PYRAMIDS; r++) {
-      STEPS.forEach(function (s, j) {
-        t.push({ kind: 'row', len: s[0], spm: s[1], round: r });
-        var lastStep = (r === PYRAMIDS && j === STEPS.length - 1);
-        if (!lastStep) t.push({ kind: 'paddle', len: PADDLE, round: r });
-      });
-    }
-    t.push({ kind: 'cool', len: COOL });
-    return t;
+    var main = MAIN[key](), len = 0;
+    main.forEach(function (p) { len += p.len; });
+    var warm = Math.max(0, FULL - len - COOL); // the warm-up fills what is left of 15 min
+    var t = warm ? [{ kind: 'warm', len: warm }] : [];
+    return t.concat(main, { kind: 'cool', len: COOL });
   }
 
   // ---- State ----
@@ -266,7 +498,8 @@ import * as pm5 from './pm5.js';
   var powerLog = [], lastW = null; // watts of the last few strokes, and of the very last one
   var practiceSpm = 20;
   var running = false, rafId = 0, t0 = 0, total = 0;
-  var timeline = [], roundsTotal = 6, wkey = 'w1s2', lastPhase = -1, lastSec = -1;
+  var timeline = [], roundsTotal = 6, wkey = 'w1s1', lastPhase = -1, lastSec = -1;
+  var lastCue = null;       // the cue showing in the big label (pick drill, power 10), or null
   var darts = [], popups = [], aimErr = 0, stats = null;
   var audio = null, wake = null, pmName = '';
   var paused = false, pausedAt = 0;          // pausedAt: the clock time when Pause was pressed
@@ -302,7 +535,8 @@ import * as pm5 from './pm5.js';
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.start(t); o.stop(t + dur + 0.02);
   }
-  var NOTE = { 22: 466, 24: 523, 26: 587, 28: 659 };
+  // One note per rate, a whole tone apart, so a faster step sounds higher
+  var NOTE = { 20: 415, 22: 466, 24: 523, 26: 587, 28: 659, 30: 740 };
   // The countdown tick (3, 2, 1) on the way back to the catch. Softer than the catch,
   // and rising in pitch, so you can feel the catch coming and push on it instead of reacting late.
   // at: seconds from now, so the tick can be booked early and still land on time.
@@ -511,8 +745,8 @@ import * as pm5 from './pm5.js';
 
     if (resting) {
       // No darts: show what this part is, your live rate, and the time left
-      var title = { warm: 'WARM UP', paddle: 'PADDLE', cool: 'COOL DOWN' }[p.kind];
-      var until = { warm: 'darts start in ', paddle: 'next step in ', cool: 'done in ' }[p.kind];
+      var title = { warm: 'WARM UP', paddle: 'PADDLE', cool: 'COOL DOWN', off: 'OFF THE ERG' }[p.kind];
+      var until = { warm: 'darts start in ', paddle: 'next step in ', cool: 'done in ', off: 'back on in ' }[p.kind];
       ctx.fillStyle = C.ink;
       ctx.font = "700 34px 'JetBrains Mono', monospace";
       ctx.fillText(title, cx, cy - 14);
@@ -598,8 +832,8 @@ import * as pm5 from './pm5.js';
 
     if (resting) {
       // No stones: what this part is, your live rate, and the time left
-      var title = { warm: 'WARM UP', paddle: 'PADDLE', cool: 'COOL DOWN', ready: 'GET READY' }[p.kind];
-      var until = { warm: 'stones start in ', paddle: 'next step in ', cool: 'done in ', ready: '' }[p.kind];
+      var title = { warm: 'WARM UP', paddle: 'PADDLE', cool: 'COOL DOWN', ready: 'GET READY', off: 'OFF THE ERG' }[p.kind];
+      var until = { warm: 'stones start in ', paddle: 'next step in ', cool: 'done in ', ready: '', off: 'back on in ' }[p.kind];
       ctx.fillStyle = C.ink;
       ctx.font = "700 30px 'JetBrains Mono', monospace"; ctx.fillText(title, cx, cy - 10);
       ctx.font = "700 26px 'JetBrains Mono', monospace"; ctx.fillText(spm + ' spm', cx, cy + 22);
@@ -732,6 +966,7 @@ import * as pm5 from './pm5.js';
     if (!n) return 'Last step';
     if (n.kind === 'row') return 'Next: ' + n.spm + ' spm for ' + n.len + 's';
     if (n.kind === 'paddle') return 'Next: paddle ' + n.len + 's';
+    if (n.kind === 'off') return 'Next: off the erg ' + n.len + 's';
     if (n.kind === 'cool') return 'Next: cool down';
     return '';
   }
@@ -752,6 +987,10 @@ import * as pm5 from './pm5.js';
     } else if (p.kind === 'paddle') {
       setText($('phase-label'), 'PADDLE');
       setText($('phase-sub'), 'Easy, about ' + PADDLE_SPM + ' spm · ' + nextText(i));
+      setText($('h-round'), p.round + '/' + roundsTotal);
+    } else if (p.kind === 'off') {
+      setText($('phase-label'), 'OFF THE ERG');
+      setText($('phase-sub'), 'Rest off the rower · ' + nextText(i));
       setText($('h-round'), p.round + '/' + roundsTotal);
     } else {
       setText($('phase-label'), 'COOL DOWN');
@@ -862,14 +1101,17 @@ import * as pm5 from './pm5.js';
     if (holdAt !== null) t0 = now - holdAt * 1000; // waiting for the first stroke: the clock stays put
     var el = (now - t0) / 1000;
     if (el >= total) { finish(); return; }
-    if (mode !== 'practice' && holdAt === null && now - lastStrokeAt > IDLE * 1000) { pause(true); return; } // stopped rowing
     var i = 0;
     while (i < timeline.length - 1 && el >= timeline[i].start + timeline[i].len) i++;
     var p = timeline[i], inPhase = el - p.start;
+    // Off the erg, no strokes is the plan, not a stop. Counting the break as activity also
+    // gives 6 s after it to take a stroke before auto-pause.
+    if (p.kind === 'off') lastStrokeAt = now;
+    if (mode !== 'practice' && holdAt === null && now - lastStrokeAt > IDLE * 1000) { pause(true); return; } // stopped rowing
     if (i !== lastPhase) {
       // Only a new step gets a snapshot, not a resume in the middle of one
       if (i !== snap.i) snap = { i: i, score: stats.score, darts: stats.darts, on: stats.on, bulls: stats.bulls, by: JSON.stringify(stats.by) };
-      lastPhase = i; onPhase(p, i);
+      lastPhase = i; lastCue = null; onPhase(p, i);
     }
 
     // Waiting for the first stroke: say so in the big label, and skip throws, sounds and saving
@@ -886,6 +1128,15 @@ import * as pm5 from './pm5.js';
       return;
     }
 
+    // A cue (pick drill, power 10) takes the big label for its part of the step, then gives it back
+    var cue = null;
+    (p.cues || []).forEach(function (c) { if (inPhase >= c.at && inPhase < c.at + c.len) cue = c; });
+    if (cue !== lastCue) {
+      lastCue = cue;
+      if (cue) { setText($('phase-label'), cue.title); setText($('phase-sub'), cue.sub + ' · ' + p.spm + ' spm'); }
+      else onPhase(p, i);
+    }
+
     // Darts wait 4 s at the start of each step, and again after a pause
     var waiting = p.kind === 'row' && (inPhase < SETTLE || el < settleUntil);
     if (p.kind === 'row' && !waiting) {
@@ -898,8 +1149,12 @@ import * as pm5 from './pm5.js';
     // Warm-up, paddles and cooldown are softer, at the easy paddle rate.
     // ear: the workout time by the time a sound reaches you. With headphones it is ahead of the clock.
     var ear = el + ($('early').checked ? EARLY : 0);
+    var j = 0, q = null; // q: the step the next click falls in, or null for no click this frame
     if (beatAt - ear < AHEAD && beatAt < total) {
-      var j = beatAt < p.start + p.len ? i : i + 1, q = timeline[j];
+      j = beatAt < p.start + p.len ? i : i + 1; q = timeline[j];
+      if (q.kind === 'off') { beatAt = q.start + q.len; q = null; } // off the erg: no clicks until the next step
+    }
+    if (q) {
       var gap = 60 / (q.kind === 'row' ? q.spm : PADDLE_SPM);
       var metro = $('metro').value, soft = q.kind === 'row' ? 1 : 0.5;
       var last = timeline[j + 1] && beatAt + gap >= q.start + q.len; // the last catch of this step
@@ -931,6 +1186,7 @@ import * as pm5 from './pm5.js';
 
     var d = $('delta'), txt = '', hit = false;
     if (p.kind === 'paddle') txt = 'Paddle easy';
+    else if (p.kind === 'off') txt = 'Off the erg';
     else if (p.kind === 'warm' || p.kind === 'cool') txt = 'Row easy';
     else if (p.kind === 'ready') txt = 'Start rowing';
     else if (spm === 0) txt = 'Waiting for strokes';
@@ -956,8 +1212,9 @@ import * as pm5 from './pm5.js';
     clearProgress();
     wkey = from ? from.workout : $('workout').value;
     timeline = buildTimeline(wkey);
-    roundsTotal = wkey === 'w1s2' ? 6 : PYRAMIDS;
-    setText($('h-round-label'), wkey === 'w1s2' ? 'Interval' : 'Pyramid');
+    // The corner counter: the highest round in this workout, and its word ("Pyramid", "Set", ...)
+    roundsTotal = Math.max.apply(null, timeline.map(function (p) { return p.round || 0; }));
+    setText($('h-round-label'), INFO[wkey].rounds);
     var acc = 0, by = {};
     timeline.forEach(function (p) {
       p.start = acc; p.thrown = -1; acc += p.len;
@@ -1009,7 +1266,7 @@ import * as pm5 from './pm5.js';
 
   // ---- Pause / resume ----
   function phaseName(p) {
-    return p.kind === 'row' ? 'Row at ' + p.spm : { warm: 'Warm-up', paddle: 'Paddle', cool: 'Cool down' }[p.kind];
+    return p.kind === 'row' ? 'Row at ' + p.spm : { warm: 'Warm-up', paddle: 'Paddle', cool: 'Cool down', off: 'Off the erg' }[p.kind];
   }
   // Shows either the pause menu or the rowing view
   function showMenu(on) {
