@@ -99,7 +99,7 @@ Fill rule: every workout ends with a 30 s cooldown. The warm-up fills what is le
 
 - Rest on the erg is an easy paddle at about 20 spm, nothing scored. The step before the cooldown never gets a paddle after it.
 - Off the erg (W2S6): no scoring, no metronome, a countdown on the board, and no auto-pause.
-- Cues (pick drill in W1S6, power 10 in W2S5) take over the big label for 30 s at a time.
+- Cues take over the big label: the pick drill in W1S6 (four 30 s sections), and the power 10 in W2S5, which is its own 20 s step at 30 spm (ten strokes).
 
 Scoring: a dart every 2 s, starting 4 s into each step. Exact rate = 10 points, off by 1 = 5, off by 2 = 2.
 

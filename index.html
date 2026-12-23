@@ -240,7 +240,7 @@ import * as pm5 from './pm5.js';
     { at: 60, len: 30, title: 'PICK DRILL', sub: 'Half slide' },
     { at: 90, len: 30, title: 'PICK DRILL', sub: 'Full slide' }
   ];
-  var POWER_10 = [{ at: 0, len: 30, title: 'POWER 10', sub: 'Ten hard strokes. Keep the rate' }];
+  var POWER_10 = [{ at: 0, len: 20, title: 'POWER 10', sub: 'Ten hard strokes' }]; // 10 strokes at 30 spm = 20 sec
 
   // Each workout's main set, step by step. Seconds and strokes per minute.
   var MAIN = {
@@ -316,10 +316,11 @@ import * as pm5 from './pm5.js';
       for (var r = 1; r <= 4; r++) s.push(row(120, 28, r), row(60, 20, r));
       return s;
     },
-    // 15 min at 20, as five 3 min steps, so each power 10 lands at the start of a step
+    // 15 min at 20, in five 3 min blocks. Blocks 2 to 5 open with a power 10:
+    // ten hard strokes at 30 spm (20 sec), then back to 20 for the rest of the block.
     w2s5: function () {
-      var s = [];
-      for (var r = 1; r <= 5; r++) s.push(row(180, 20, r, r > 1 ? POWER_10 : undefined));
+      var s = [row(180, 20, 1)];
+      for (var r = 2; r <= 5; r++) s.push(row(20, 30, r, POWER_10), row(160, 20, r));
       return s;
     },
     // 3 min at 20, 24, 26 and 28, with 1 min off the erg between
@@ -454,10 +455,10 @@ import * as pm5 from './pm5.js';
     },
     w2s5: {
       eyebrow: 'Week 2, Session 5', rounds: 'Step',
-      short: 'Plan: 15 min at 20 spm with a power 10 every 3 min, 15:30.',
+      short: 'Plan: 15 min at 20 spm with a power 10 at 30 spm every 3 min, 15:30.',
       plan: [
-        ['15 min', '20 spm, in five 3 min steps.'],
-        ['Power 10', 'At 3, 6, 9 and 12 min: ten hard strokes. Keep the rate.'],
+        ['15 min', '20 spm, in five 3 min blocks.'],
+        ['Power 10', 'At 3, 6, 9 and 12 min: ten hard strokes at 30 spm, about 20 sec. Then back to 20.'],
         ['', 'No warm-up. Then a 30 sec cooldown. 15:30 total.'],
         ['Score', SCORE]
       ]
