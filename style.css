@@ -142,8 +142,11 @@ select { font: inherit; background: var(--bg); color: var(--ink); border: 2px so
 .practice .btn { flex: 1; }
 .practice span { flex: 2; text-align: center; font-size: 12px; color: var(--ink-soft); }
 .results-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-variant-numeric: tabular-nums; }
-/* Touch screens have no Space or Esc key, so the keyboard tip would only confuse */
-@media (hover: none) and (pointer: coarse) { #menu-hint { display: none; } }
+/* "Developer ▸": testing tools, closed by default, opening in place. Quiet on purpose. */
+.dev summary { width: fit-content; padding-block: 6px; font-size: 12px; color: var(--ink-soft); text-decoration: underline; cursor: pointer; list-style: none; }
+.dev summary::-webkit-details-marker { display: none; } /* Safari's own triangle; we draw ▸ */
+.dev summary::after { content: ' ▸'; }
+.dev[open] summary::after { content: ' ▾'; }
 
 /* Start sits right under Connect / Practice. But when a saved workout is offered, it becomes the
    quiet "Start over", and "order" moves it to the end, away from Resume. */
@@ -152,8 +155,8 @@ select { font: inherit; background: var(--bg); color: var(--ink); border: 2px so
 /* ---- Landscape (a phone on its side, or a laptop) ----
    The board fills the left side at full height, and everything else stacks on the right, so
    nothing scrolls while rowing. While paused, the buttons take the board's place and the
-   settings sit on the right. Only the rowing view changes; the start and results screens stay
-   one narrow column. The :not([hidden]) parts keep these rules from showing hidden screens. */
+   settings sit on the right. The start and results screens use the same wide box.
+   The :not([hidden]) parts keep these rules from showing hidden screens. */
 @media (orientation: landscape) and (min-width: 640px) {
   body:has(#game:not([hidden])) { padding-block: 8px; }
   .wrap:has(#game:not([hidden])) { max-width: 1200px; }
@@ -181,14 +184,23 @@ select { font: inherit; background: var(--bg); color: var(--ink); border: 2px so
   /* The settings read as one list: no "Power" / "Sound" headings, the rows name themselves */
   #menu-settings { gap: 8px; }
   #menu-settings .group > .label { display: none; }
-  .curve-wrap { height: 64px; } /* Pyramid Darts' power strip, shorter so it fits on the right */
+  .curve-wrap { height: 64px; } /* Pyramid Darts' power strip, shorter so it fits */
+  /* Pyramid Darts: its power strip goes under the board on the left, and the board shrinks to make
+     room (as in portrait), so the numbers on the right fit without scrolling. 131 px = the strip
+     (label, watts, curve) plus a gap. Skipping Stones draws power inside its board, so it is unchanged. */
+  #game:has(#power:not([hidden])) .board-wrap { width: min(100%, calc(100dvh - 44px - 131px)); justify-self: center; }
+  #playing > #power { grid-column: 1; grid-row: 1 / -1; align-self: end; margin: 0; }
+  /* Label and watts on their own lines, so the strip is the same height whatever the watts say */
+  #playing > #power .power-head { flex-direction: column; align-items: start; gap: 0; }
 
   /* Setup: what you do on the left, with Start right under Connect / Practice (as in portrait);
      the settings on the right. The big page title and its description step aside (the title is
      kept for screen readers) and a smaller title sits in the left column. */
   #top { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  body:has(#setup:not([hidden])) { padding-block: 8px; }
-  .wrap:has(#setup:not([hidden])) { max-width: 880px; }
+  body:has(#setup:not([hidden])), body:has(#results:not([hidden])) { padding-block: 8px; }
+  .wrap:has(#setup:not([hidden])), .wrap:has(#results:not([hidden])) { max-width: 880px; }
+  /* Results: the same box as setup, so the screen doesn't change size when a workout ends */
+  #results:not([hidden]) { min-height: min(calc(100dvh - 16px), 520px); padding: 12px; }
   #setup:not([hidden]) {
     min-height: min(calc(100dvh - 16px), 520px); padding: 12px;
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
@@ -198,7 +210,7 @@ select { font: inherit; background: var(--bg); color: var(--ink); border: 2px so
   #setup .btn { min-height: 48px; padding-block: 6px; } /* exactly 48 px, so the left column fits */
   #setup .resume { padding: 10px; gap: 8px; }
   /* Coming back to a saved workout: the tips step aside so Resume and Start over both fit */
-  #setup:has(#resume-box:not([hidden])) #note-apps, #setup:has(#resume-box:not([hidden])) #note-replay { display: none; }
+  #setup:has(#resume-box:not([hidden])) #note-apps, #setup:has(#resume-box:not([hidden])) #dev { display: none; }
   .setup-side { display: flex; flex-direction: column; gap: 8px; grid-column: 2; grid-row: 1; }
   #btn-start:not(.primary) { margin-top: auto; } /* "Start over" stays at the bottom of the left column */
   .setup-title { display: block; margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1.1; }
